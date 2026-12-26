@@ -110,7 +110,9 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
   }
   // La page Barnabé dit quelle hauteur elle a vraiment reçue : si l'iPhone la raccourcit, le cadre s'allonge d'autant.
   addEventListener('message', function (e) {
-    if (!/\.googleusercontent\.com$/.test(e.origin) || !e.data || e.data.barnabe !== 'hauteur' || navigator.standalone !== true) return;
+    if (!/\.googleusercontent\.com$/.test(e.origin) || !e.data || e.data.barnabe !== 'hauteur') return;
+    dernier = e.data; mesures();
+    if (navigator.standalone !== true) return;
     if (!(+e.data.h > 200) || essais >= 1) return;
     var f = $('cadre').getBoundingClientRect().height, d = Math.round(f - e.data.h);
     d = Math.max(0, Math.min(160, d));
@@ -120,6 +122,25 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
     document.documentElement.style.background = '#213d33'; document.body.style.background = '#213d33';
     taille(); addEventListener('resize', taille); addEventListener('orientationchange', function () { manque = 0; essais = 0; setTimeout(taille, 300); });
   }
+  // Mesures d'essai (iPhone, icône ouverte, jusqu'au 28 décembre 2026) : pour trouver d'où vient l'écart en bas.
+  var dernier = null, voirMesures = navigator.standalone === true && Date.now() < Date.UTC(2026, 11, 29, 5);
+  function mesures() {
+    if (!voirMesures) return;
+    var b = $('mesures');
+    if (!b) {
+      b = document.createElement('div'); b.id = 'mesures';
+      b.style.cssText = 'position:fixed;z-index:9;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 120px);padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.95);color:#1f2d3a;font:13px/1.45 ui-monospace,Menlo,monospace;box-shadow:0 10px 30px rgba(0,0,0,.35)';
+      b.addEventListener('click', function () { voirMesures = false; b.remove(); });
+      document.body.appendChild(b);
+    }
+    var so = $('sonde'), cs = getComputedStyle(so), r = $('cadre').getBoundingClientRect(), i = $('cadre').querySelector('iframe'), ir = i ? i.getBoundingClientRect() : { top: 0, height: 0 }, vv = window.visualViewport, d = dernier || {};
+    b.innerHTML = '<b>Mesures Barnabé</b> (touchez pour fermer)<br>' +
+      'écran ' + screen.width + '×' + screen.height + ' · fenêtre ' + innerWidth + '×' + innerHeight + ' · client ' + document.documentElement.clientHeight + (vv ? ' · vv ' + Math.round(vv.height) : '') + '<br>' +
+      'zone haut ' + Math.round(parseFloat(cs.height)) + ' · zone bas ' + Math.round(parseFloat(cs.paddingBottom)) + ' · standalone ' + navigator.standalone + '<br>' +
+      'cadre ' + Math.round(r.top) + '→' + Math.round(r.bottom) + ' · iframe ' + Math.round(ir.top) + '→' + Math.round(ir.top + ir.height) + ' · ajout ' + manque + '/' + essais + '<br>' +
+      'page : ' + (d.h ? 'fenêtre ' + d.h + ' · client ' + d.ch + ' · vv ' + d.vv + ' · barre ' + d.nt + '→' + d.nb + ' · écran ' + d.sh : 'pas encore de réponse');
+  }
+  if (voirMesures) { setTimeout(mesures, 800); setInterval(mesures, 2000); }
   depart();
 })();
 </script>
