@@ -101,10 +101,20 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
   $('fermer').addEventListener('click', function () { $('pose').hidden = true; try { sessionStorage.setItem('barnabe-pose', '1'); } catch (e) {} });
   addEventListener('hashchange', depart);
   // La page Barnabé demande d'ouvrir une autre de ses pages (Ma visite, Tableau, Retour au coin…) : on reste dans l'icône.
+  // « Retour » (guides, page d'installation) ramène à la page d'avant.
+  var pile = [];
   addEventListener('message', function (e) {
-    if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin) || !e.data || e.data.barnabe !== 'aller') return;
-    var q = String(e.data.q || '');
-    if (q === '' || PERMIS.test(q)) ouvrir(q);
+    if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin) || !e.data) return;
+    var ici = location.hash.slice(1), q;
+    if (e.data.barnabe === 'aller') {
+      q = String(e.data.q || '') || lire();
+      if (!PERMIS.test(q)) return;
+      if (ici && ici !== q) { pile.push(ici); if (pile.length > 20) pile.shift(); }
+      ouvrir(q);
+    } else if (e.data.barnabe === 'retour') {
+      q = pile.pop() || lire();
+      if (PERMIS.test(q)) ouvrir(q);
+    }
   });
   depart();
 })();
