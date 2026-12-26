@@ -107,6 +107,9 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
     if (navigator.standalone !== true) return;
     var por = innerHeight >= innerWidth, h = Math.max(innerHeight, por ? screen.height : screen.width);
     c.style.bottom = 'auto'; c.style.height = (h + manque) + 'px';
+    // L'iPhone donne à la page la hauteur de l'écran moins la barre d'état et coupe tout ce qui dépasse :
+    // on enlève cette coupe (tout est en position fixe, rien ne défile), pour que le cadre aille jusqu'en bas.
+    [document.documentElement, document.body].forEach(function (e) { e.style.overflow = 'visible'; e.style.overscrollBehavior = 'none'; });
   }
   // La page Barnabé dit quelle hauteur elle a vraiment reçue : si l'iPhone la raccourcit, le cadre s'allonge d'autant.
   addEventListener('message', function (e) {
