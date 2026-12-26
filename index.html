@@ -76,7 +76,7 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
     if (location.hash.slice(1) !== q) history.replaceState(null, '', '#' + q);
     $('accueil').hidden = true; $('attente').hidden = false; $('attente').style.opacity = 1;
     var i = document.createElement('iframe');
-    i.title = 'Barnabé'; i.allow = 'clipboard-write; geolocation'; var so = $('sonde'), haut = Math.round(so.getBoundingClientRect().height) || 0, bas = Math.round(parseFloat(getComputedStyle(so).paddingBottom)) || 0;
+    i.title = 'Barnabé'; i.allow = 'clipboard-write; geolocation'; var so = $('sonde'), haut = Math.round(parseFloat(getComputedStyle(so).height)) || 0, bas = Math.round(parseFloat(getComputedStyle(so).paddingBottom)) || 0;
     i.src = APP + '?' + q + '&cadre=' + (posee ? 'app' : '1') + (haut ? '&haut=' + haut : '') + (bas ? '&bas=' + bas : '');
     i.onload = function () { setTimeout(function () { $('attente').style.opacity = 0; setTimeout(function () { $('attente').hidden = true; }, 380); }, 400); };
     $('cadre').replaceChildren(i);
@@ -100,6 +100,17 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
   if (geste && !posee && !vu) { $('gestes').textContent = geste.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»'); $('pose').hidden = false; }
   $('fermer').addEventListener('click', function () { $('pose').hidden = true; try { sessionStorage.setItem('barnabe-pose', '1'); } catch (e) {} });
   addEventListener('hashchange', depart);
+  // iPhone, icône ouverte : la vue peut être plus courte que l'écran d'une barre d'état ; le cadre prend tout l'écran.
+  function taille() {
+    var c = $('cadre');
+    if (navigator.standalone !== true) return;
+    var por = innerHeight >= innerWidth, h = Math.max(innerHeight, por ? screen.height : screen.width);
+    c.style.bottom = 'auto'; c.style.height = h + 'px';
+  }
+  if (navigator.standalone === true) {
+    document.documentElement.style.background = '#213d33'; document.body.style.background = '#213d33';
+    taille(); addEventListener('resize', taille); addEventListener('orientationchange', function () { setTimeout(taille, 300); });
+  }
   depart();
 })();
 </script>
