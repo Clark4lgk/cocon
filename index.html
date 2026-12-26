@@ -100,6 +100,12 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
   if (geste && !posee && !vu) { $('gestes').textContent = geste.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»'); $('pose').hidden = false; }
   $('fermer').addEventListener('click', function () { $('pose').hidden = true; try { sessionStorage.setItem('barnabe-pose', '1'); } catch (e) {} });
   addEventListener('hashchange', depart);
+  // La page Barnabé demande d'ouvrir une autre de ses pages (Ma visite, Tableau, Retour au coin…) : on reste dans l'icône.
+  addEventListener('message', function (e) {
+    if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin) || !e.data || e.data.barnabe !== 'aller') return;
+    var q = String(e.data.q || '');
+    if (q === '' || PERMIS.test(q)) ouvrir(q);
+  });
   depart();
 })();
 </script>
