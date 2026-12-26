@@ -61,6 +61,7 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
 (function () {
   var APP = 'https://script.google.com/macros/s/AKfycbyAbiCrw6pBJ5M8d8C1DB-s7yS2k-CE1IZ0rglNImMossDRphCTrLkssTS-_G0Jg5xEXw/exec';
   var $ = function (i) { return document.getElementById(i); };
+  var ua = navigator.userAgent, posee = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   var PERMIS = /^[A-Za-z0-9_.%=&-]{3,400}$/, GARDER = /^(t=[A-Za-z0-9_-]{16,80}|vue=responsables)$/;
   function lire() { try { return localStorage.getItem('barnabe') || ''; } catch (e) { return ''; } }
   function garder(q) { try { if (GARDER.test(q)) localStorage.setItem('barnabe', q); } catch (e) {} }
@@ -69,7 +70,7 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
     if (location.hash.slice(1) !== q) history.replaceState(null, '', '#' + q);
     $('accueil').hidden = true; $('attente').hidden = false; $('attente').style.opacity = 1;
     var i = document.createElement('iframe');
-    i.title = 'Barnabé'; i.allow = 'clipboard-write; geolocation'; i.src = APP + '?' + q;
+    i.title = 'Barnabé'; i.allow = 'clipboard-write; geolocation'; i.src = APP + '?' + q + '&cadre=' + (posee ? 'app' : '1');
     i.onload = function () { setTimeout(function () { $('attente').style.opacity = 0; setTimeout(function () { $('attente').hidden = true; }, 380); }, 400); };
     $('cadre').replaceChildren(i);
   }
@@ -83,7 +84,6 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
     if (m) ouvrir(m[1]); else $('faute').textContent = 'Ce lien n’est pas complet. Copiez-le en entier depuis le courriel.';
   });
   // Bandeau d'installation : seulement dans un navigateur de téléphone, jamais une fois l'icône ouverte.
-  var ua = navigator.userAgent, posee = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   var geste = /CriOS/.test(ua) ? 'Touchez Partager, dans la barre d’adresse, puis « Sur l’écran d’accueil ».'
     : /FxiOS|EdgiOS/.test(ua) ? 'Touchez le menu, puis Partager et « Sur l’écran d’accueil ».'
     : /iPhone|iPad/.test(ua) ? 'Touchez ⋯ puis Partager, puis « Sur l’écran d’accueil ».'
