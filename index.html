@@ -144,5 +144,89 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
   depart();
 })();
 </script>
+<!-- ===== v80 · Chargement : la maison Cocon se construit brique par brique ===== -->
+<style>
+  .chargement { position: fixed; inset: 0; z-index: 60; margin: 0; padding: 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+    background: var(--brume, #eef2ef); color: var(--encre-doux, #4e5d68); text-align: center; animation: none;
+    font: 400 17px/1.4 "Century Gothic", CenturyGothic, AppleGothic, "Avenir Next", Futura, "Trebuchet MS", sans-serif; letter-spacing: .02em; }
+  .chargement::before, .chargement::after { content: none !important; display: none !important; }
+  /* Une seule maison : tout autre dessin dans l'écran de chargement est masqué */
+  .chargement.cc > :not(.cc-maison):not(.mb-texte) { display: none !important; }
+  .surtitre::before { content: none !important; display: none !important; }
+  .cc-maison { width: 124px; height: 124px; overflow: visible; filter: drop-shadow(0 14px 22px rgba(20, 60, 40, .25)); }
+  .cc-tuile { transform-box: fill-box; transform-origin: center; animation: cc-tuile .55s cubic-bezier(.2, 1.3, .4, 1) both; }
+  .cc-sol { transform-box: fill-box; transform-origin: center; transform: scaleX(0); animation: cc-sol .35s .35s ease-out forwards; }
+  .cc-b { opacity: 0; transform-box: fill-box; transform-origin: center bottom; animation: cc-brique .42s cubic-bezier(.3, 1.45, .5, 1) forwards, cc-efface .5s ease-in forwards; }
+  .cc-sol { animation: cc-sol .35s .35s ease-out forwards, cc-efface .5s ease-in forwards; }
+  .cc-toit { stroke-dasharray: 120; stroke-dashoffset: 120; animation: cc-trace .55s cubic-bezier(.6, .05, .3, 1) forwards; }
+  .cc-chem { opacity: 0; transform-box: fill-box; transform-origin: center bottom; animation: cc-brique .35s cubic-bezier(.3, 1.45, .5, 1) forwards; }
+  .cc-coeur { transform-box: fill-box; transform-origin: center; transform: scale(0); animation: cc-eclot .5s cubic-bezier(.2, 1.6, .4, 1) forwards, cc-bat 1.5s ease-in-out infinite; }
+  .cc-lueur { opacity: 0; animation: cc-lueur 3s ease-in-out infinite; }
+  .cc-fumee circle { opacity: 0; transform-box: fill-box; transform-origin: center; animation: cc-fumee 2.7s ease-out infinite; }
+  .mb-texte { margin: 0; max-width: 300px; font: inherit; color: inherit; animation: cc-apparait .5s .3s ease-out both; }
+  .mb-pts i { font-style: normal; display: inline-block; animation: cc-pt 1.4s ease-in-out infinite; }
+  .mb-pts i:nth-child(2) { animation-delay: .2s; } .mb-pts i:nth-child(3) { animation-delay: .4s; }
+  @keyframes cc-tuile { from { transform: translateY(12px) scale(.84); opacity: 0; } }
+  @keyframes cc-sol { to { transform: scaleX(1); } }
+  @keyframes cc-brique { 0% { opacity: 0; transform: translateY(-34px) rotate(-6deg); } 60% { opacity: 1; transform: translateY(1.5px) rotate(0); } 80% { transform: translateY(-1px) scaleY(.92); } 100% { opacity: 1; transform: none; } }
+  @keyframes cc-trace { to { stroke-dashoffset: 0; } }
+  @keyframes cc-efface { from { opacity: 1; } to { opacity: 0; transform: translateY(3px) scale(.9); } }
+  @keyframes cc-eclot { to { transform: scale(1); } }
+  @keyframes cc-bat { 0%, 100% { transform: scale(1); } 14% { transform: scale(1.13); } 28% { transform: scale(1); } 42% { transform: scale(1.07); } 60% { transform: scale(1); } }
+  @keyframes cc-lueur { 0%, 100% { opacity: .3; } 50% { opacity: .85; } }
+  @keyframes cc-fumee { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 20% { opacity: .85; } 100% { opacity: 0; transform: translate(7px, -24px) scale(1.9); } }
+  @keyframes cc-apparait { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @keyframes cc-pt { 0%, 60%, 100% { opacity: .25; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+  .rond-s { width: auto !important; height: auto !important; border: 0 !important; border-radius: 0 !important; animation: none !important; display: inline-flex; gap: 4px; }
+  .rond-s::before, .rond-s::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--sauge, #3f6b5c); animation: cc-pt 1.2s ease-in-out infinite; }
+  .rond-s::after { animation-delay: .25s; }
+  @media (prefers-reduced-motion: reduce) {
+    .cc-tuile, .cc-sol, .cc-b, .cc-toit, .cc-chem, .cc-coeur, .cc-lueur, .cc-fumee circle, .mb-pts i, .mb-texte { animation: none !important; }
+    .cc-coeur { transform: none; } .cc-b, .cc-sol { opacity: 0; } .cc-chem { opacity: 1; } .cc-toit { stroke-dashoffset: 0; }
+  }
+</style>
+<script>
+(function () {
+  /** La maison : le sol, puis les briques rangée par rangée, le toit, la cheminée et le cœur. */
+  function maison() {
+    const W = 11, H = 6.6, G = 1.4, X0 = 33, Y0 = 87;   // briques, joints, coin bas-gauche des murs
+    const teintes = ['#f6ead2', '#efdcbc', '#f3e4c6'];
+    let b = '', k = 0, t = 0.45;
+    for (let r = 0; r < 4; r++) {
+      const y = Y0 - (r + 1) * H - r * G, dec = r % 2 ? (W + G) / 2 : 0;
+      const morceaux = [];
+      let x = X0 - dec;
+      while (x < X0 + 54 - 0.5) { const a = Math.max(x, X0), z = Math.min(x + W, X0 + 54); if (z - a > 2) morceaux.push([a, z - a]); x += W + G; }
+      morceaux.forEach(([x, w]) => { b += '<rect class="cc-b" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + H + '" rx="1.4" fill="' + teintes[k++ % 3] + '" style="animation-delay:' + t.toFixed(2) + 's,@E"/>'; t += 0.07; });
+    }
+    // La maison est construite : les briques s'effacent et le logo de l'application apparaît (toit, cheminée, cœur)
+    const tToit = t + 0.05, tChem = tToit + 0.3, tEff = tToit + 0.75, tCoeur = tEff + 0.2, tFin = tCoeur + 0.5;
+    b = b.split('@E').join(tEff.toFixed(2) + 's');
+    return '<svg class="cc-maison" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="ccF" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a7a68"/><stop offset="1" stop-color="#2c4d42"/></linearGradient>' +
+      '<radialGradient id="ccL" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#f3c56f" stop-opacity=".6"/><stop offset="1" stop-color="#f3c56f" stop-opacity="0"/></radialGradient></defs>' +
+      '<rect class="cc-tuile" x="4" y="4" width="112" height="112" rx="27" fill="url(#ccF)"/>' +
+      '<circle class="cc-lueur" cx="60" cy="74" r="34" fill="url(#ccL)" style="animation-delay:' + tFin.toFixed(2) + 's"/>' +
+      '<rect class="cc-sol" x="27" y="88" width="66" height="3" rx="1.5" fill="#f6ead2" opacity=".55" style="animation-delay:.35s,' + tEff.toFixed(2) + 's"/>' + b +
+      '<g class="cc-fumee" fill="#f6ead2"><circle cx="83" cy="27" r="3.2" style="animation-delay:' + tFin.toFixed(2) + 's"/><circle cx="83" cy="27" r="3.2" style="animation-delay:' + (tFin + 0.9).toFixed(2) + 's"/><circle cx="83" cy="27" r="3.2" style="animation-delay:' + (tFin + 1.8).toFixed(2) + 's"/></g>' +
+      '<rect class="cc-chem" x="78.5" y="31" width="9" height="15" rx="2" fill="#f6ead2" style="animation-delay:' + tChem.toFixed(2) + 's"/>' +
+      '<path class="cc-toit" d="M22 62 L60 29 L98 62" fill="none" stroke="#f6ead2" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" style="animation-delay:' + tToit.toFixed(2) + 's"/>' +
+      '<path class="cc-coeur" d="M60 90 C 48 81 40 74 40 66 C 40 60 44.5 56 50 56 C 54.5 56 58 58.5 60 62 C 62 58.5 65.5 56 70 56 C 75.5 56 80 60 80 66 C 80 74 72 81 60 90 Z" fill="#e9b04c" style="animation-delay:' + tCoeur.toFixed(2) + 's, ' + (tCoeur + 0.6).toFixed(2) + 's"/></svg>';
+  }
+  window.MaisonCocon = maison;
+  const poser = () => document.querySelectorAll('.chargement:not(.cc)').forEach(el => {
+    const p0 = el.querySelector('.mb-texte');
+    const t = ((p0 ? p0.textContent : el.textContent) || '').trim().replace(/[.…\s]+$/, '') || 'Chargement de la page';
+    el.classList.add('cc', 'mb'); el.setAttribute('role', 'status');
+    el.innerHTML = maison() + '<p class="mb-texte"></p>';
+    const p = el.querySelector('.mb-texte'); p.textContent = t; p.insertAdjacentHTML('beforeend', '<span class="mb-pts" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>');
+  });
+  poser();
+  try { new MutationObserver(poser).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+})();
+</script>
+<script>
+  // Page d'entrée : la même maison qui se construit, puis le logo
+  (function () { try { var s = document.querySelector('#attente svg'); if (s && window.MaisonCocon) s.outerHTML = MaisonCocon(); } catch (e) {} })();
+</script>
 </body>
 </html>
