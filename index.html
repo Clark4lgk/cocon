@@ -96,6 +96,8 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
   var PERMIS = /^[A-Za-z0-9_.%=&-]{3,400}$/, GARDER = /^(t=[A-Za-z0-9_-]{16,80}|vue=responsables)$/;
   function lire() { try { return localStorage.getItem('barnabe') || ''; } catch (e) { return ''; } }
   function garder(q) { try { if (GARDER.test(q)) localStorage.setItem('barnabe', q); } catch (e) {} }
+  var attenteMax = 0, pretVu = false;
+  function cacherAttente() { clearTimeout(attenteMax); if ($('attente').hidden) return; $('attente').style.opacity = 0; setTimeout(function () { $('attente').hidden = true; }, 420); }
   function ouvrir(q) {
     garder(q);
     if (location.hash.slice(1) !== q) history.replaceState(null, '', '#' + q);
@@ -103,7 +105,9 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
     var i = document.createElement('iframe');
     i.title = 'Cocon'; i.allow = 'clipboard-write; geolocation'; var so = $('sonde'), haut = Math.round(parseFloat(getComputedStyle(so).height)) || 0, bas = Math.round(parseFloat(getComputedStyle(so).paddingBottom)) || 0;
     i.src = APP + '?' + q + '&cadre=' + (posee ? 'app' : '1') + (haut ? '&haut=' + haut : '') + (bas ? '&bas=' + bas : '');
-    i.onload = function () { setTimeout(function () { $('attente').style.opacity = 0; setTimeout(function () { $('attente').hidden = true; }, 380); }, 400); };
+    // L'animation de la page d'entrée reste jusqu'à ce que Cocon dise qu'il est prêt : elle ne se joue qu'une fois.
+    clearTimeout(attenteMax); pretVu = false;
+    i.onload = function () { clearTimeout(attenteMax); attenteMax = setTimeout(cacherAttente, 12000); };
     $('cadre').replaceChildren(i);
   }
   function depart() {
@@ -131,6 +135,7 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
   addEventListener('message', function (e) {
     if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin) || !e.data) return;
     var ici = location.hash.slice(1), q;
+    if (e.data.barnabe === 'pret') { if (!pretVu) { pretVu = true; setTimeout(cacherAttente, 150); } return; }
     if (e.data.barnabe === 'aller') {
       q = String(e.data.q || '') || lire();
       if (!PERMIS.test(q)) return;
@@ -144,7 +149,7 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
   depart();
 })();
 </script>
-<!-- ===== v80 · Chargement : la maison Cocon se construit brique par brique ===== -->
+<!-- ===== v81 · Chargement : la maison Cocon se construit (version lente et détaillée) ===== -->
 <style>
   .chargement { position: fixed; inset: 0; z-index: 60; margin: 0; padding: 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
     background: var(--brume, #eef2ef); color: var(--encre-doux, #4e5d68); text-align: center; animation: none;
@@ -153,75 +158,137 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
   /* Une seule maison : tout autre dessin dans l'écran de chargement est masqué */
   .chargement.cc > :not(.cc-maison):not(.mb-texte) { display: none !important; }
   .surtitre::before { content: none !important; display: none !important; }
-  .cc-maison { width: 124px; height: 124px; overflow: visible; filter: drop-shadow(0 14px 22px rgba(20, 60, 40, .25)); }
-  .cc-tuile { transform-box: fill-box; transform-origin: center; animation: cc-tuile .55s cubic-bezier(.2, 1.3, .4, 1) both; }
-  .cc-sol { transform-box: fill-box; transform-origin: center; transform: scaleX(0); animation: cc-sol .35s .35s ease-out forwards; }
-  .cc-b { opacity: 0; transform-box: fill-box; transform-origin: center bottom; animation: cc-brique .42s cubic-bezier(.3, 1.45, .5, 1) forwards, cc-efface .5s ease-in forwards; }
-  .cc-sol { animation: cc-sol .35s .35s ease-out forwards, cc-efface .5s ease-in forwards; }
-  .cc-toit { stroke-dasharray: 120; stroke-dashoffset: 120; animation: cc-trace .55s cubic-bezier(.6, .05, .3, 1) forwards; }
-  .cc-chem { opacity: 0; transform-box: fill-box; transform-origin: center bottom; animation: cc-brique .35s cubic-bezier(.3, 1.45, .5, 1) forwards; }
-  .cc-coeur { transform-box: fill-box; transform-origin: center; transform: scale(0); animation: cc-eclot .5s cubic-bezier(.2, 1.6, .4, 1) forwards, cc-bat 1.5s ease-in-out infinite; }
-  .cc-lueur { opacity: 0; animation: cc-lueur 3s ease-in-out infinite; }
-  .cc-fumee circle { opacity: 0; transform-box: fill-box; transform-origin: center; animation: cc-fumee 2.7s ease-out infinite; }
-  .mb-texte { margin: 0; max-width: 300px; font: inherit; color: inherit; animation: cc-apparait .5s .3s ease-out both; }
+  .cc-maison { width: 132px; height: 132px; overflow: visible; filter: drop-shadow(0 14px 22px rgba(20, 60, 40, .25)); }
+  .cc-maison * { transform-box: fill-box; }
+  .cc-tuile { transform-origin: center; animation: cc-tuile 1.12s cubic-bezier(.2, 1.3, .4, 1) both; }
+  .cc-sol { transform-origin: center; transform: scaleX(0); animation: cc-sol 0.98s ease-out forwards, cc-efface 0.84s ease-in forwards; }
+  .cc-herbe { opacity: 0; transform-origin: center bottom; animation: cc-pousse 0.7s cubic-bezier(.3, 1.6, .5, 1) forwards, cc-efface 0.7s ease-in forwards; }
+  .cc-b { opacity: 0; transform-origin: center bottom; animation: cc-brique 0.98s cubic-bezier(.3, 1.4, .5, 1) forwards, cc-aspire 1.05s cubic-bezier(.6, 0, .8, .4) forwards; }
+  .cc-pouss { opacity: 0; transform-origin: center; animation: cc-pouss 0.84s ease-out forwards; }
+  .cc-porte, .cc-fen { opacity: 0; transform-origin: center bottom; animation: cc-pose 0.84s cubic-bezier(.3, 1.4, .5, 1) forwards, cc-aspire 0.84s cubic-bezier(.6, 0, .8, .4) forwards; }
+  .cc-vitre { animation: cc-allume 0.98s ease-out forwards; }
+  .cc-rayon { opacity: 0; animation: cc-rayon 1.96s ease-in-out forwards; }
+  .cc-toit { stroke-dasharray: 52; stroke-dashoffset: 52; animation: cc-trace 1.26s cubic-bezier(.55, .05, .3, 1) forwards; }
+  .cc-eclat { opacity: 0; transform-origin: center; animation: cc-eclat 0.98s ease-out forwards; }
+  .cc-chem { opacity: 0; transform-origin: center bottom; animation: cc-monte 0.77s cubic-bezier(.3, 1.5, .5, 1) forwards; }
+  .cc-coeur { transform-origin: center; transform: scale(0); animation: cc-eclot 1.26s cubic-bezier(.2, 1.5, .4, 1) forwards, cc-bat 1.6s ease-in-out infinite; }
+  .cc-lueur { opacity: 0; animation: cc-lueur 3.2s ease-in-out infinite; }
+  .cc-etin { opacity: 0; transform-origin: center; animation: cc-etin 1.54s ease-out forwards; }
+  .cc-fumee circle { opacity: 0; transform-origin: center; animation: cc-fumee 3s ease-out infinite; }
+  .mb-texte { margin: 0; max-width: 300px; font: inherit; color: inherit; animation: cc-apparait .6s .4s ease-out both; }
   .mb-pts i { font-style: normal; display: inline-block; animation: cc-pt 1.4s ease-in-out infinite; }
   .mb-pts i:nth-child(2) { animation-delay: .2s; } .mb-pts i:nth-child(3) { animation-delay: .4s; }
-  @keyframes cc-tuile { from { transform: translateY(12px) scale(.84); opacity: 0; } }
+  @keyframes cc-tuile { from { transform: translateY(14px) scale(.8); opacity: 0; } }
   @keyframes cc-sol { to { transform: scaleX(1); } }
-  @keyframes cc-brique { 0% { opacity: 0; transform: translateY(-34px) rotate(-6deg); } 60% { opacity: 1; transform: translateY(1.5px) rotate(0); } 80% { transform: translateY(-1px) scaleY(.92); } 100% { opacity: 1; transform: none; } }
+  @keyframes cc-pousse { from { opacity: 0; transform: scaleY(0); } to { opacity: .8; transform: none; } }
+  @keyframes cc-brique { 0% { opacity: 0; transform: translateY(-40px) rotate(-8deg); } 55% { opacity: 1; transform: translateY(1.5px) rotate(0); } 75% { transform: translateY(-1.2px) scaleY(.9); } 100% { opacity: 1; transform: none; } }
+  @keyframes cc-pouss { 0% { opacity: 0; transform: scale(.3); } 30% { opacity: .7; } 100% { opacity: 0; transform: translateX(var(--dx, 0)) scale(1.4); } }
+  @keyframes cc-pose { from { opacity: 0; transform: scaleY(0); } to { opacity: 1; transform: none; } }
+  @keyframes cc-allume { to { fill: #f3c56f; } }
+  @keyframes cc-rayon { 0% { opacity: 0; } 40% { opacity: .9; } 100% { opacity: .55; } }
   @keyframes cc-trace { to { stroke-dashoffset: 0; } }
-  @keyframes cc-efface { from { opacity: 1; } to { opacity: 0; transform: translateY(3px) scale(.9); } }
-  @keyframes cc-eclot { to { transform: scale(1); } }
-  @keyframes cc-bat { 0%, 100% { transform: scale(1); } 14% { transform: scale(1.13); } 28% { transform: scale(1); } 42% { transform: scale(1.07); } 60% { transform: scale(1); } }
+  @keyframes cc-eclat { 0% { opacity: 0; transform: scale(.2) rotate(0); } 40% { opacity: 1; } 100% { opacity: 0; transform: scale(1.6) rotate(45deg); } }
+  @keyframes cc-monte { from { opacity: 0; transform: scaleY(0); } to { opacity: 1; transform: none; } }
+  @keyframes cc-aspire { from { opacity: 1; } to { opacity: 0; transform: translate(var(--dx, 0), var(--dy, 0)) scale(.25); } }
+  @keyframes cc-efface { from { opacity: .8; } to { opacity: 0; } }
+  @keyframes cc-eclot { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+  @keyframes cc-bat { 0%, 100% { transform: scale(1); } 14% { transform: scale(1.12); } 28% { transform: scale(1); } 42% { transform: scale(1.06); } 60% { transform: scale(1); } }
   @keyframes cc-lueur { 0%, 100% { opacity: .3; } 50% { opacity: .85; } }
-  @keyframes cc-fumee { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 20% { opacity: .85; } 100% { opacity: 0; transform: translate(7px, -24px) scale(1.9); } }
+  @keyframes cc-etin { 0% { opacity: 0; transform: translate(0, 0) scale(.2); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 0), var(--dy, 0)) scale(1); } }
+  @keyframes cc-fumee { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 20% { opacity: .85; } 100% { opacity: 0; transform: translate(8px, -26px) scale(2); } }
   @keyframes cc-apparait { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
   @keyframes cc-pt { 0%, 60%, 100% { opacity: .25; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
   .rond-s { width: auto !important; height: auto !important; border: 0 !important; border-radius: 0 !important; animation: none !important; display: inline-flex; gap: 4px; }
   .rond-s::before, .rond-s::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--sauge, #3f6b5c); animation: cc-pt 1.2s ease-in-out infinite; }
   .rond-s::after { animation-delay: .25s; }
   @media (prefers-reduced-motion: reduce) {
-    .cc-tuile, .cc-sol, .cc-b, .cc-toit, .cc-chem, .cc-coeur, .cc-lueur, .cc-fumee circle, .mb-pts i, .mb-texte { animation: none !important; }
-    .cc-coeur { transform: none; } .cc-b, .cc-sol { opacity: 0; } .cc-chem { opacity: 1; } .cc-toit { stroke-dashoffset: 0; }
+    .cc-maison *, .mb-pts i, .mb-texte { animation: none !important; }
+    .cc-coeur { transform: none; } .cc-b, .cc-sol, .cc-herbe, .cc-pouss, .cc-porte, .cc-fen, .cc-rayon, .cc-eclat, .cc-etin { opacity: 0; }
+    .cc-chem { opacity: 1; } .cc-toit { stroke-dashoffset: 0; } .cc-lueur { opacity: .5; }
   }
 </style>
 <script>
 (function () {
-  /** La maison : le sol, puis les briques rangée par rangée, le toit, la cheminée et le cœur. */
-  function maison() {
-    const W = 11, H = 6.6, G = 1.4, X0 = 33, Y0 = 87;   // briques, joints, coin bas-gauche des murs
+  /** La maison, en 8 secondes et demie environ : le sol et l'herbe, les briques rangée par rangée, la porte et les fenêtres,
+   *  le toit des deux côtés, la cheminée, la lumière qui s'allume, puis tout se rassemble dans le cœur : le logo de Cocon.
+   *  « dec » : secondes déjà écoulées, pour reprendre l'animation là où elle en était si l'écran est redessiné. */
+  function maison(dec) {
+    dec = dec || 0;
+    const K = 1.4, D = s => (s * K - dec).toFixed(2) + 's';   // K : vitesse (1,4 = 40 % plus lent)
+    const W = 11, H = 6.6, G = 1.4, X0 = 33, L = 54, Y0 = 87;
     const teintes = ['#f6ead2', '#efdcbc', '#f3e4c6'];
-    let b = '', k = 0, t = 0.45;
+    const briques = []; let t = 0.95;
     for (let r = 0; r < 4; r++) {
-      const y = Y0 - (r + 1) * H - r * G, dec = r % 2 ? (W + G) / 2 : 0;
-      const morceaux = [];
-      let x = X0 - dec;
-      while (x < X0 + 54 - 0.5) { const a = Math.max(x, X0), z = Math.min(x + W, X0 + 54); if (z - a > 2) morceaux.push([a, z - a]); x += W + G; }
-      morceaux.forEach(([x, w]) => { b += '<rect class="cc-b" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + H + '" rx="1.4" fill="' + teintes[k++ % 3] + '" style="animation-delay:' + t.toFixed(2) + 's,@E"/>'; t += 0.07; });
+      const y = Y0 - (r + 1) * H - r * G, dep = r % 2 ? (W + G) / 2 : 0;
+      for (let x = X0 - dep; x < X0 + L - 0.5; x += W + G) {
+        const a = Math.max(x, X0), z = Math.min(x + W, X0 + L);
+        if (z - a > 2) { briques.push({ x: a, y, w: z - a, r, t }); t += 0.11; }
+      }
     }
-    // La maison est construite : les briques s'effacent et le logo de l'application apparaît (toit, cheminée, cœur)
-    const tToit = t + 0.05, tChem = tToit + 0.3, tEff = tToit + 0.75, tCoeur = tEff + 0.2, tFin = tCoeur + 0.5;
-    b = b.split('@E').join(tEff.toFixed(2) + 's');
+    const tMurs = t + 0.55, tPorte = briques.filter(b => b.r < 2).pop().t + 0.6, tFen = tMurs - 0.15;
+    const tToit = tMurs, tPic = tToit + 0.85, tChem = tPic + 0.05, tLum = tChem + 0.5;
+    const tEff = tLum + 0.85, tCoeur = tEff + 0.45, tFin = tCoeur + 0.9;
+    const vers = (x, y) => ' style="--dx:' + (60 - x).toFixed(1) + 'px;--dy:' + (73 - y).toFixed(1) + 'px;';
+    let s = '';
+    briques.forEach((b, i) => {
+      const cx = b.x + b.w / 2, cy = b.y + H / 2, loin = Math.abs(cx - 60) / 27;
+      s += '<rect class="cc-b" x="' + b.x.toFixed(1) + '" y="' + b.y.toFixed(1) + '" width="' + b.w.toFixed(1) + '" height="' + H + '" rx="1.4" fill="' + teintes[i % 3] + '"' +
+        vers(cx, cy) + 'animation-delay:' + D(b.t) + ',' + D(tEff + (1 - loin) * 0.45 + (3 - b.r) * 0.04) + '"/>';
+    });
+    // Un nuage de poussière quand chaque rangée du bas touche le sol
+    let p = '';
+    briques.filter(b => b.r === 0).forEach(b => {
+      [-1, 1].forEach(sg => { p += '<circle class="cc-pouss" cx="' + (b.x + b.w / 2).toFixed(1) + '" cy="87" r="1.6" fill="#f6ead2" style="--dx:' + (sg * 5) + 'px;animation-delay:' + D(b.t + 0.38) + '"/>'; });
+    });
+    const herbe = [[29, 88], [36, 88.5], [86, 88.5], [92, 88]].map(([x, y], i) =>
+      '<path class="cc-herbe" d="M' + x + ' ' + y + ' q1 -4 2.5 -5 M' + (x + 2) + ' ' + y + ' q0 -3 -1.5 -4" stroke="#9cc4a8" stroke-width="1.3" fill="none" stroke-linecap="round" style="animation-delay:' + D(0.75 + i * 0.08) + ',' + D(tEff) + '"/>').join('');
+    const porte = '<g class="cc-porte"' + vers(60, 80) + 'animation-delay:' + D(tPorte) + ',' + D(tEff + 0.35) + '">' +
+      '<path d="M54.5 87 V76 a5.5 5.5 0 0 1 11 0 V87 Z" fill="#2c4d42"/><circle cx="63" cy="81.5" r=".9" fill="#e9b04c"/></g>';
+    const fen = (x, i) => '<g class="cc-fen"' + vers(x + 4.5, 62) + 'animation-delay:' + D(tFen + i * 0.12) + ',' + D(tEff + 0.3) + '">' +
+      '<rect x="' + x + '" y="58" width="9" height="8" rx="1.3" fill="#f6ead2"/>' +
+      '<rect class="cc-vitre" x="' + (x + 1.2) + '" y="59.2" width="6.6" height="5.6" rx=".6" fill="#2c4d42" style="animation-delay:' + D(tLum + i * 0.15) + '"/>' +
+      '<path d="M' + (x + 4.5) + ' 59.2 V64.8 M' + (x + 1.2) + ' 62 H' + (x + 7.8) + '" stroke="#f6ead2" stroke-width=".7"/></g>';
+    const rayon = '<circle class="cc-rayon" cx="60" cy="66" r="30" fill="url(#ccL)" style="animation-delay:' + D(tLum) + '"/>';
+    const etincelles = [0, 1, 2, 3, 4, 5, 6, 7].map(i => {
+      const a = i / 8 * Math.PI * 2 - Math.PI / 2, d = 30 + (i % 2) * 6;
+      return '<circle class="cc-etin" cx="60" cy="73" r="' + (i % 2 ? 1.3 : 1.9) + '" fill="#f3c56f" style="--dx:' + (Math.cos(a) * d).toFixed(1) + 'px;--dy:' + (Math.sin(a) * d).toFixed(1) + 'px;animation-delay:' + D(tCoeur + 0.35 + (i % 2) * 0.08) + '"/>';
+    }).join('');
+    const eclat = '<path class="cc-eclat" d="M60 18 l1.6 4.4 4.4 1.6 -4.4 1.6 -1.6 4.4 -1.6 -4.4 -4.4 -1.6 4.4 -1.6 Z" fill="#f3c56f" style="animation-delay:' + D(tPic - 0.05) + '"/>';
     return '<svg class="cc-maison" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="ccF" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a7a68"/><stop offset="1" stop-color="#2c4d42"/></linearGradient>' +
       '<radialGradient id="ccL" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#f3c56f" stop-opacity=".6"/><stop offset="1" stop-color="#f3c56f" stop-opacity="0"/></radialGradient></defs>' +
-      '<rect class="cc-tuile" x="4" y="4" width="112" height="112" rx="27" fill="url(#ccF)"/>' +
-      '<circle class="cc-lueur" cx="60" cy="74" r="34" fill="url(#ccL)" style="animation-delay:' + tFin.toFixed(2) + 's"/>' +
-      '<rect class="cc-sol" x="27" y="88" width="66" height="3" rx="1.5" fill="#f6ead2" opacity=".55" style="animation-delay:.35s,' + tEff.toFixed(2) + 's"/>' + b +
-      '<g class="cc-fumee" fill="#f6ead2"><circle cx="83" cy="27" r="3.2" style="animation-delay:' + tFin.toFixed(2) + 's"/><circle cx="83" cy="27" r="3.2" style="animation-delay:' + (tFin + 0.9).toFixed(2) + 's"/><circle cx="83" cy="27" r="3.2" style="animation-delay:' + (tFin + 1.8).toFixed(2) + 's"/></g>' +
-      '<rect class="cc-chem" x="78.5" y="31" width="9" height="15" rx="2" fill="#f6ead2" style="animation-delay:' + tChem.toFixed(2) + 's"/>' +
-      '<path class="cc-toit" d="M22 62 L60 29 L98 62" fill="none" stroke="#f6ead2" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" style="animation-delay:' + tToit.toFixed(2) + 's"/>' +
-      '<path class="cc-coeur" d="M60 90 C 48 81 40 74 40 66 C 40 60 44.5 56 50 56 C 54.5 56 58 58.5 60 62 C 62 58.5 65.5 56 70 56 C 75.5 56 80 60 80 66 C 80 74 72 81 60 90 Z" fill="#e9b04c" style="animation-delay:' + tCoeur.toFixed(2) + 's, ' + (tCoeur + 0.6).toFixed(2) + 's"/></svg>';
+      '<rect class="cc-tuile" x="4" y="4" width="112" height="112" rx="27" fill="url(#ccF)" style="animation-delay:' + D(0) + '"/>' +
+      rayon + '<circle class="cc-lueur" cx="60" cy="74" r="34" fill="url(#ccL)" style="animation-delay:' + D(tFin) + '"/>' +
+      '<rect class="cc-sol" x="25" y="88" width="70" height="3" rx="1.5" fill="#f6ead2" opacity=".55" style="animation-delay:' + D(0.45) + ',' + D(tEff) + '"/>' + herbe + s + p + porte + fen(38.5, 0) + fen(72.5, 1) +
+      '<g class="cc-fumee" fill="#f6ead2"><circle cx="83" cy="27" r="3.2" style="animation-delay:' + D(tChem + 0.5) + '"/><circle cx="83" cy="27" r="3.2" style="animation-delay:' + D(tChem + 1.5) + '"/><circle cx="83" cy="27" r="3.2" style="animation-delay:' + D(tChem + 2.5) + '"/></g>' +
+      '<rect class="cc-chem" x="78.5" y="31" width="9" height="15" rx="2" fill="#f6ead2" style="animation-delay:' + D(tChem) + '"/>' +
+      '<path class="cc-toit" d="M22 62 L60 29" fill="none" stroke="#f6ead2" stroke-width="9" stroke-linecap="round" style="animation-delay:' + D(tToit) + '"/>' +
+      '<path class="cc-toit" d="M98 62 L60 29" fill="none" stroke="#f6ead2" stroke-width="9" stroke-linecap="round" style="animation-delay:' + D(tToit) + '"/>' + eclat +
+      '<path class="cc-coeur" d="M60 90 C 48 81 40 74 40 66 C 40 60 44.5 56 50 56 C 54.5 56 58 58.5 60 62 C 62 58.5 65.5 56 70 56 C 75.5 56 80 60 80 66 C 80 74 72 81 60 90 Z" fill="#e9b04c" style="animation-delay:' + D(tCoeur) + ', ' + D(tCoeur + 1) + '"/>' +
+      etincelles + '</svg>';
   }
   window.MaisonCocon = maison;
+  // Si l'écran de chargement est redessiné peu après, l'animation continue au lieu de recommencer.
+  let t0 = 0;
+  const ecoule = () => { const n = performance.now(); if (!t0 || n - t0 > 15000) t0 = n; return (n - t0) / 1000; };
+  window.MaisonCoconEcoule = ecoule;
   const poser = () => document.querySelectorAll('.chargement:not(.cc)').forEach(el => {
     const p0 = el.querySelector('.mb-texte');
     const t = ((p0 ? p0.textContent : el.textContent) || '').trim().replace(/[.…\s]+$/, '') || 'Chargement de la page';
     el.classList.add('cc', 'mb'); el.setAttribute('role', 'status');
-    el.innerHTML = maison() + '<p class="mb-texte"></p>';
+    el.innerHTML = maison(ecoule()) + '<p class="mb-texte"></p>';
     const p = el.querySelector('.mb-texte'); p.textContent = t; p.insertAdjacentHTML('beforeend', '<span class="mb-pts" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>');
   });
+  // Dans l'icône (page d'entrée), on prévient la page d'entrée quand la page est prête : elle garde sa propre animation
+  // jusque-là, et l'animation ne se joue donc qu'une fois.
+  let pret = false;
+  const verifier = () => {
+    if (pret || window.top === window) return;
+    const visible = Array.prototype.some.call(document.querySelectorAll('.chargement'), el => el.getClientRects().length > 0);
+    if (!visible) { pret = true; try { window.top.postMessage({ barnabe: 'pret' }, 'https://clark4lgk.github.io'); } catch (e) {} }
+  };
   poser();
-  try { new MutationObserver(poser).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+  try { new MutationObserver(() => { poser(); verifier(); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+  setTimeout(verifier, 300);
 })();
 </script>
 <script>
