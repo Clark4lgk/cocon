@@ -96,7 +96,7 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
   var PERMIS = /^[A-Za-z0-9_.%=&-]{3,400}$/, GARDER = /^(t=[A-Za-z0-9_-]{16,80}|vue=responsables)$/;
   function lire() { try { return localStorage.getItem('barnabe') || ''; } catch (e) { return ''; } }
   function garder(q) { try { if (GARDER.test(q)) localStorage.setItem('barnabe', q); } catch (e) {} }
-  var attenteMax = 0, pretVu = false;
+  var attenteMax = 0, pretVu = false, dejaOuvert = false;
   function cacherAttente() { clearTimeout(attenteMax); if ($('attente').hidden) return; $('attente').style.opacity = 0; setTimeout(function () { $('attente').hidden = true; }, 420); }
   function ouvrir(q) {
     garder(q);
@@ -107,7 +107,10 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
     i.src = APP + '?' + q + '&cadre=' + (posee ? 'app' : '1') + (haut ? '&haut=' + haut : '') + (bas ? '&bas=' + bas : '');
     // L'animation de la page d'entrée reste jusqu'à ce que Cocon dise qu'il est prêt : elle ne se joue qu'une fois.
     clearTimeout(attenteMax); pretVu = false;
-    i.onload = function () { clearTimeout(attenteMax); attenteMax = setTimeout(cacherAttente, 12000); };
+    // La maison ne se construit qu'à la première ouverture ; ensuite (autre page de Cocon), on montre directement le logo.
+    if (dejaOuvert) try { var s = document.querySelector('#attente svg'); if (s && window.MaisonCocon) s.outerHTML = MaisonCocon('fin'); } catch (e) {}
+    dejaOuvert = true;
+    i.onload = function () { clearTimeout(attenteMax); attenteMax = setTimeout(cacherAttente, 20000); };
     $('cadre').replaceChildren(i);
   }
   function depart() {
@@ -135,6 +138,8 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
   addEventListener('message', function (e) {
     if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin) || !e.data) return;
     var ici = location.hash.slice(1), q;
+    // Bouton « Actualiser » d'une page de Cocon : on recharge la page ouverte, sans quitter l'icône
+    if (e.data.barnabe === 'actualiser') { q = ici || lire(); if (PERMIS.test(q)) ouvrir(q); return; }
     if (e.data.barnabe === 'pret') { if (!pretVu) { pretVu = true; setTimeout(cacherAttente, 150); } return; }
     if (e.data.barnabe === 'aller') {
       q = String(e.data.q || '') || lire();
@@ -149,7 +154,7 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
   depart();
 })();
 </script>
-<!-- ===== v81 · Chargement : la maison Cocon se construit (version lente et détaillée) ===== -->
+<!-- ===== v82 · Chargement : la maison Cocon se construit une seule fois ===== -->
 <style>
   .chargement { position: fixed; inset: 0; z-index: 60; margin: 0; padding: 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
     background: var(--brume, #eef2ef); color: var(--encre-doux, #4e5d68); text-align: center; animation: none;
@@ -213,7 +218,7 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
    *  le toit des deux côtés, la cheminée, la lumière qui s'allume, puis tout se rassemble dans le cœur : le logo de Cocon.
    *  « dec » : secondes déjà écoulées, pour reprendre l'animation là où elle en était si l'écran est redessiné. */
   function maison(dec) {
-    dec = dec || 0;
+    const fin = dec === 'fin'; dec = fin ? 0 : (dec || 0);
     const K = 1.4, D = s => (s * K - dec).toFixed(2) + 's';   // K : vitesse (1,4 = 40 % plus lent)
     const W = 11, H = 6.6, G = 1.4, X0 = 33, L = 54, Y0 = 87;
     const teintes = ['#f6ead2', '#efdcbc', '#f3e4c6'];
@@ -228,6 +233,7 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
     const tMurs = t + 0.55, tPorte = briques.filter(b => b.r < 2).pop().t + 0.6, tFen = tMurs - 0.15;
     const tToit = tMurs, tPic = tToit + 0.85, tChem = tPic + 0.05, tLum = tChem + 0.5;
     const tEff = tLum + 0.85, tCoeur = tEff + 0.45, tFin = tCoeur + 0.9;
+    if (fin) dec = (tFin + 0.4) * K;   // directement le logo (la maison a déjà été construite une fois)
     const vers = (x, y) => ' style="--dx:' + (60 - x).toFixed(1) + 'px;--dy:' + (73 - y).toFixed(1) + 'px;';
     let s = '';
     briques.forEach((b, i) => {
@@ -267,9 +273,10 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
       etincelles + '</svg>';
   }
   window.MaisonCocon = maison;
-  // Si l'écran de chargement est redessiné peu après, l'animation continue au lieu de recommencer.
-  let t0 = 0;
-  const ecoule = () => { const n = performance.now(); if (!t0 || n - t0 > 15000) t0 = n; return (n - t0) / 1000; };
+  // La maison ne se construit qu'une fois par ouverture : si un autre écran de chargement apparaît ensuite,
+  // on montre directement le logo (le cœur bat), et un écran redessiné pendant la construction continue où il en était.
+  let t0 = 0, fini = false;
+  const ecoule = () => { if (fini) return 'fin'; const n = performance.now(); if (!t0) t0 = n; return (n - t0) / 1000; };
   window.MaisonCoconEcoule = ecoule;
   const poser = () => document.querySelectorAll('.chargement:not(.cc)').forEach(el => {
     const p0 = el.querySelector('.mb-texte');
@@ -278,16 +285,23 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
     el.innerHTML = maison(ecoule()) + '<p class="mb-texte"></p>';
     const p = el.querySelector('.mb-texte'); p.textContent = t; p.insertAdjacentHTML('beforeend', '<span class="mb-pts" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>');
   });
-  // Dans l'icône (page d'entrée), on prévient la page d'entrée quand la page est prête : elle garde sa propre animation
-  // jusque-là, et l'animation ne se joue donc qu'une fois.
-  let pret = false;
+  // La page est prête quand plus aucun écran de chargement n'est visible pendant près d'une seconde.
+  // Dans l'icône, on prévient alors la page d'entrée : elle garde son animation jusque-là (une seule maison).
+  let pret = false, attente = 0;
+  const visible = () => Array.prototype.some.call(document.querySelectorAll('.chargement'), el => el.getClientRects().length > 0);
   const verifier = () => {
-    if (pret || window.top === window) return;
-    const visible = Array.prototype.some.call(document.querySelectorAll('.chargement'), el => el.getClientRects().length > 0);
-    if (!visible) { pret = true; try { window.top.postMessage({ barnabe: 'pret' }, 'https://clark4lgk.github.io'); } catch (e) {} }
+    if (pret) return;
+    if (visible()) { clearTimeout(attente); attente = 0; return; }
+    if (attente) return;
+    attente = setTimeout(() => {
+      attente = 0;
+      if (visible()) return;
+      pret = true; fini = true;
+      if (window.top !== window) try { window.top.postMessage({ barnabe: 'pret' }, 'https://clark4lgk.github.io'); } catch (e) {}
+    }, 900);
   };
   poser();
-  try { new MutationObserver(() => { poser(); verifier(); }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+  try { new MutationObserver(() => { poser(); verifier(); }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] }); } catch (e) {}
   setTimeout(verifier, 300);
 })();
 </script>
