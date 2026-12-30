@@ -132,7 +132,8 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
   function creer(q, cache) {
     var i = document.createElement('iframe');
     i.title = 'Cocon'; i.allow = 'clipboard-write; geolocation'; var so = $('sonde'), haut = Math.round(parseFloat(getComputedStyle(so).height)) || 0, bas = Math.round(parseFloat(getComputedStyle(so).paddingBottom)) || 0;
-    i.src = APP + '?' + q + '&cadre=' + (posee ? 'app' : '1') + (haut ? '&haut=' + haut : '') + (bas ? '&bas=' + bas : '');
+    var inst = installer99 && !cache; if (inst) installer99 = false;
+    i.src = APP + '?' + q + (inst ? '&installer=1' : '') + '&cadre=' + (posee ? 'app' : '1') + (haut ? '&haut=' + haut : '') + (bas ? '&bas=' + bas : '');
     i.style.position = 'absolute'; i.style.inset = '0';
     if (cache) { i.style.visibility = 'hidden'; i.style.zIndex = '0'; i.setAttribute('aria-hidden', 'true'); i.tabIndex = -1; }
     if (cadres[q]) cadres[q].remove();
@@ -175,9 +176,14 @@ button,.btn{font-size:17px;font-weight:700;min-height:52px;border:0;border-radiu
     if (!cadres[q] && Object.keys(cadres).length < MAX_CADRES) creer(q, true);
     preparation = setTimeout(preparerSuivante, 6000);
   }
+  // v99 · « installer=1 » (bouton « Ouvrir la page Cocon » de la procédure) : la page s'ouvre avec la procédure d'installation déjà affichée.
+  // Ce mot est aussitôt retiré de l'adresse : l'icône installée ne rouvrira pas la procédure à chaque fois.
+  var installer99 = false;
   function depart() {
-    var h = location.hash.slice(1), q = PERMIS.test(h) ? h : lire();
-    if (PERMIS.test(q)) ouvrir(q); else { $('attente').hidden = true; $('accueil').hidden = false; }
+    var h = location.hash.slice(1);
+    if (/(^|&)installer=1(&|$)/.test(h)) { installer99 = true; h = h.replace(/(^|&)installer=1(?=&|$)/, '').replace(/^&/, ''); try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch (e) {} }
+    var q = PERMIS.test(h) ? h : lire();
+    if (PERMIS.test(q)) ouvrir(q, installer99 && !!cadres[q]); else { installer99 = false; $('attente').hidden = true; $('accueil').hidden = false; }
   }
   $('f').addEventListener('submit', function (e) {
     e.preventDefault();
